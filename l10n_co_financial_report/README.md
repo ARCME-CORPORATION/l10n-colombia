@@ -83,6 +83,8 @@ QWeb HTML/PDF and OCA `report_xlsx`; the browser does not load a MIS widget.
 HTML/PDF reuse Account Financial Reports layouts, typography and table styles.
 The assistant contains only report filters and export buttons; mapping and formula
 configuration are maintained beforehand under Accounting Configuration.
+In **Visualizar**, click OCA's **Exportar / Export** button to download the current
+report as Excel with the same company, dates and filters.
 MIS Builder evaluates the financial formulas on the server without creating
 persistent report instances. Previously created MIS instances remain available.
 

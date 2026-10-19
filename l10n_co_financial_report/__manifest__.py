@@ -3,7 +3,7 @@
 {
     "name": "Colombia - Estados financieros",
     "summary": "Situación financiera, resultado integral y cambios en el patrimonio",
-    "version": "18.0.1.2.1",
+    "version": "18.0.1.2.2",
     "development_status": "Alpha",
     "category": "Accounting/Localizations",
     "website": "https://github.com/OCA/l10n-colombia",
@@ -21,6 +21,11 @@
         "report/financial_report_templates.xml",
         "report/financial_report_actions.xml",
     ],
+    "assets": {
+        "web.assets_backend": [
+            "l10n_co_financial_report/static/src/js/report_action.esm.js",
+        ],
+    },
     "installable": True,
     "application": False,
     "auto_install": False,
