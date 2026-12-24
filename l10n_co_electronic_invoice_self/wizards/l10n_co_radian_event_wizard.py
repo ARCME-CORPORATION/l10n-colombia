@@ -7,7 +7,6 @@ from hashlib import sha384
 
 import pytz
 import requests
-import xmltodict
 from lxml import etree
 from markupsafe import Markup
 
@@ -403,8 +402,8 @@ class L10nCoRadianEventWizard(models.TransientModel):
         """Send the RADIAN event via SOAP to DIAN."""
         if move.journal_id._is_demo_mode():
             demo_response = self._build_demo_radian_response(move)
-            values = xmltodict.parse(demo_response)
-            self._process_radian_response(move, values)
+            root = etree.fromstring(demo_response)
+            self._process_radian_response(move, root)
             return
 
         service = self.env["l10n_co.dian.self.service"]
@@ -446,8 +445,8 @@ class L10nCoRadianEventWizard(models.TransientModel):
         )
         response.raise_for_status()
 
-        values = xmltodict.parse(response.content)
-        self._process_radian_response(move, values)
+        root = etree.fromstring(response.content)
+        self._process_radian_response(move, root)
 
     def _build_demo_radian_response(self, move):
         """Construir respuesta RADIAN simulada para modo demo."""
@@ -493,17 +492,24 @@ demostración para factura {move.name}</b:StatusMessage>
     </s:Body>
 </s:Envelope>"""
 
-    def _process_radian_response(self, move, values):
+    def _process_radian_response(self, move, root):
         """Process the DIAN response for a RADIAN event."""
         try:
-            envelope = values.get("s:Envelope", {})
-            body = envelope.get("s:Body", {})
-            response = body.get("SendEventUpdateStatusResponse", {})
-            result = response.get("SendEventUpdateStatusResult", {})
+            result = root.find(".//{*}SendEventUpdateStatusResult")
 
-            status_code = result.get("b:StatusCode")
-            status_description = result.get("b:StatusDescription", "")
-            status_message = result.get("b:StatusMessage", "")
+            status_code = (
+                result.findtext(".//{*}StatusCode") if result is not None else None
+            )
+            status_description = (
+                result.findtext(".//{*}StatusDescription")
+                if result is not None
+                else None
+            ) or ""
+            status_message = (
+                result.findtext(".//{*}StatusMessage")
+                if result is not None
+                else None
+            ) or ""
 
             if status_code == "00":
                 move.message_post(
@@ -513,11 +519,13 @@ demostración para factura {move.name}</b:StatusMessage>
                     ),
                 )
             else:
-                error_messages = result.get("b:ErrorMessage", {})
-                if isinstance(error_messages, dict):
-                    error_messages = error_messages.get("c:string", [])
-                if isinstance(error_messages, str):
-                    error_messages = [error_messages]
+                error_messages = []
+                if result is not None:
+                    error_messages = [
+                        node.text
+                        for node in result.findall(".//{*}ErrorMessage/{*}string")
+                        if node.text
+                    ]
                 errors_html = "<br/>".join(error_messages) if error_messages else ""
                 move.message_post(
                     body=Markup(

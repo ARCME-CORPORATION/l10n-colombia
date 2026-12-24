@@ -2,7 +2,7 @@
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 import logging
 
-import xmltodict
+from lxml import etree
 from markupsafe import Markup
 
 from odoo import _, fields, models
@@ -185,8 +185,8 @@ class AccountJournal(models.Model):
             response_str = (
                 response if isinstance(response, bytes) else response.encode("utf-8")
             )
-            values = xmltodict.parse(response_str)
-            service._get_numbering_range_response_process(self, values)
+            root = etree.fromstring(response_str)
+            service._get_numbering_range_response_process(self, root)
 
         except Exception as e:
             _logger.error("Error querying numbering range: %s", str(e), exc_info=True)

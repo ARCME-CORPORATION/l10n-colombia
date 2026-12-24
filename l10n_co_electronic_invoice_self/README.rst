@@ -74,8 +74,7 @@ Requisitos
 
 - Módulo ``l10n_co_electronic_invoice`` instalado.
 - Módulo ``certificate`` nativo de Odoo (habilitación y producción).
-- Python: ``xmlsig``, ``lxml``, ``cryptography``, ``xmltodict``,
-  ``requests``, ``qrcode``.
+- Python: ``lxml``, ``cryptography``, ``requests``, ``qrcode``.
 
 Configuración del diario
 ------------------------

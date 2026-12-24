@@ -33,10 +33,8 @@
     ],
     "external_dependencies": {
         "python": [
-            "xmlsig",
             "lxml",
             "cryptography",
-            "xmltodict",
             "requests",
             "qrcode",
         ]

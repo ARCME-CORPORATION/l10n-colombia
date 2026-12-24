@@ -11,7 +11,6 @@ from hashlib import sha384
 
 import pytz
 import requests
-import xmltodict
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
@@ -120,7 +119,7 @@ class L10nCoDianSelfService(models.AbstractModel):
             xml_content, errors = self._export_invoice_new(move)
             if errors:
                 raise ValidationError(
-                    _("Error al generar XML UBL:\n%s") % "\n".join(errors.values())
+                    _("Error al generar XML UBL:\n%s") % "\n".join(errors)
                 )
             xml_content = self._fill_dian_data(xml_content, move)
             signed_xml = signer._document_sign(xml_content)
@@ -231,8 +230,8 @@ class L10nCoDianSelfService(models.AbstractModel):
         """Parse SOAP response and update the record."""
         if isinstance(response_bytes, str):
             response_bytes = response_bytes.encode("utf-8")
-        values = xmltodict.parse(response_bytes)
-        return self._process_document_response(record, values, response_tag)
+        root = etree.fromstring(response_bytes)
+        return self._process_document_response(record, root, response_tag)
 
     def _save_audit_attachment(self, move, suffix, content, dian_filename=None):
         """Save content as ir.attachment linked to the move. Returns the attachment."""
@@ -724,32 +723,31 @@ class L10nCoDianSelfService(models.AbstractModel):
         )
         return str(response_xml).encode("utf-8")
 
-    def _get_numbering_range_response_process(self, record, values):
+    def _get_numbering_range_response_process(self, record, root):
         """Process numbering range query response from DIAN."""
         try:
-            create_date = (
-                values.get("s:Envelope", {})
-                .get("s:Header", {})
-                .get("o:Security", {})
-                .get("u:Timestamp", {})
-                .get("u:Created", False)
-            )
-
+            create_date = root.findtext(".//{*}Created")
             if create_date:
                 create_date = datetime.fromisoformat(create_date).replace(tzinfo=None)
             else:
                 create_date = fields.Datetime.now()
 
-            envelope = values.get("s:Envelope", {})
-            body = envelope.get("s:Body", {})
-            response = body.get("GetNumberingRangeResponse", {})
-            result = response.get("GetNumberingRangeResult", {})
+            body = root.find(".//{*}Body")
+            response = body.find(".//{*}GetNumberingRangeResponse") if body is not None else None
+            result = response.find(".//{*}GetNumberingRangeResult") if response is not None else None
 
-            operation_code = result.get("b:OperationCode")
-            if operation_code != "100":
-                operation_desc = result.get(
-                    "b:OperationDescription", "Error desconocido"
+            if result is None:
+                record.message_post(
+                    body=Markup(
+                        "<p class='text-danger'>[ERROR] EDI - DIAN"
+                        "<br/>Respuesta no válida de la DIAN.</p>"
+                    ),
                 )
+                return {"create_date": create_date}
+
+            operation_code = result.findtext(".//{*}OperationCode")
+            if operation_code != "100":
+                operation_desc = result.findtext(".//{*}OperationDescription") or "Error desconocido"
                 _logger.warning("[ERROR] EDI - DIAN: %s", operation_desc)
                 record.message_post(
                     body=Markup(f"""<p class='text-danger'>[ERROR] EDI - DIAN
@@ -757,10 +755,12 @@ class L10nCoDianSelfService(models.AbstractModel):
                 )
                 return {"create_date": create_date}
 
-            response_list = result.get("b:ResponseList", {})
-            number_ranges = response_list.get("c:NumberRangeResponse", [])
-            if not isinstance(number_ranges, list):
-                number_ranges = [number_ranges]
+            response_list = result.find(".//{*}ResponseList")
+            number_ranges = (
+                response_list.findall(".//{*}NumberRangeResponse")
+                if response_list is not None
+                else []
+            )
 
             target_resolution = record.l10n_co_electronic_document_resolution
             target_prefix = record.l10n_co_electronic_document_prefix
@@ -778,59 +778,38 @@ class L10nCoDianSelfService(models.AbstractModel):
 
             matching_range = None
             for range_item in number_ranges:
-                res_match = (
-                    not target_resolution
-                    or range_item.get("c:ResolutionNumber") == target_resolution
-                )
-                prefix_match = (
-                    not target_prefix or range_item.get("c:Prefix") == target_prefix
-                )
+                resolution_number = range_item.findtext(".//{*}ResolutionNumber")
+                prefix = range_item.findtext(".//{*}Prefix")
+                res_match = not target_resolution or resolution_number == target_resolution
+                prefix_match = not target_prefix or prefix == target_prefix
                 if res_match and prefix_match:
                     matching_range = range_item
                     break
 
-            if matching_range:
+            if matching_range is not None:
+                resolution_number = matching_range.findtext(".//{*}ResolutionNumber")
+                prefix = matching_range.findtext(".//{*}Prefix")
+                from_number = matching_range.findtext(".//{*}FromNumber") or "0"
+                to_number = matching_range.findtext(".//{*}ToNumber") or "0"
+                technical_key = matching_range.findtext(".//{*}TechnicalKey")
+                valid_from = matching_range.findtext(".//{*}ValidDateFrom")
+                valid_to = matching_range.findtext(".//{*}ValidDateTo")
+
                 record.write(
                     {
-                        "l10n_co_electronic_document_resolution": (
-                            matching_range.get("c:ResolutionNumber")
-                        ),
-                        "l10n_co_electronic_document_prefix": (
-                            matching_range.get("c:Prefix")
-                        ),
-                        "l10n_co_electronic_document_start_number": int(
-                            matching_range.get("c:FromNumber", 0)
-                        ),
-                        "l10n_co_electronic_document_end_number": int(
-                            matching_range.get("c:ToNumber", 0)
-                        ),
-                        "l10n_co_dian_software_technical_key": (
-                            matching_range.get("c:TechnicalKey")
-                            if isinstance(
-                                matching_range.get("c:TechnicalKey"),
-                                str,
-                            )
-                            else False
-                        ),
-                        "l10n_co_electronic_document_start_resolution_date": (
-                            matching_range.get("c:ValidDateFrom")
-                        ),
-                        "l10n_co_electronic_document_end_resolution_date": (
-                            matching_range.get("c:ValidDateTo")
-                        ),
+                        "l10n_co_electronic_document_resolution": resolution_number,
+                        "l10n_co_electronic_document_prefix": prefix,
+                        "l10n_co_electronic_document_start_number": int(from_number),
+                        "l10n_co_electronic_document_end_number": int(to_number),
+                        "l10n_co_dian_software_technical_key": technical_key or False,
+                        "l10n_co_electronic_document_start_resolution_date": valid_from,
+                        "l10n_co_electronic_document_end_resolution_date": valid_to,
                         "l10n_co_electronic_document_message": (
-                            f"Resolución de Facturación Nº "
-                            f"{matching_range.get('c:ResolutionNumber')}"
-                            f", fecha "
-                            f"{matching_range.get('c:ValidDateFrom')}"
-                            f" a "
-                            f"{matching_range.get('c:ValidDateTo')}"
-                            f", Prefijo "
-                            f"{matching_range.get('c:Prefix')}"
-                            f", numeración desde "
-                            f"{matching_range.get('c:FromNumber')}"
-                            f" Hasta "
-                            f"{matching_range.get('c:ToNumber')}"
+                            f"Resolución de Facturación Nº {resolution_number}"
+                            f", fecha {valid_from} a {valid_to}"
+                            f", Prefijo {prefix}"
+                            f", numeración desde {from_number}"
+                            f" Hasta {to_number}"
                         ),
                     }
                 )
@@ -838,15 +817,14 @@ class L10nCoDianSelfService(models.AbstractModel):
                     body=Markup(
                         "<p class='text-success'>[SUCCESS] EDI - DIAN"
                         "<br/>Resolución "
-                        f"{matching_range.get('c:ResolutionNumber')}"
-                        f" prefijo "
-                        f"{matching_range.get('c:Prefix')}"
+                        f"{resolution_number}"
+                        f" prefijo {prefix}"
                         " procesada exitosamente.</p>"
                     ),
                 )
             else:
                 available = [
-                    f"{r.get('c:Prefix')} ({r.get('c:ResolutionNumber')})"
+                    f"{r.findtext('.//{*}Prefix')} ({r.findtext('.//{*}ResolutionNumber')})"
                     for r in number_ranges
                 ]
                 record.message_post(
@@ -872,11 +850,11 @@ class L10nCoDianSelfService(models.AbstractModel):
 
     def _format_dian_errors(self, result):
         """Format DIAN error messages as a compact HTML list."""
-        error_messages = result.get("b:ErrorMessage", {})
-        if isinstance(error_messages, dict):
-            error_messages = error_messages.get("c:string", [])
-        if isinstance(error_messages, str):
-            error_messages = [error_messages]
+        error_messages = [
+            node.text
+            for node in result.findall(".//{*}ErrorMessage/{*}string")
+            if node.text
+        ]
         if not error_messages:
             return ""
 
@@ -903,59 +881,42 @@ class L10nCoDianSelfService(models.AbstractModel):
     def _extract_async_errors(self, result):
         """Extract error messages from SendTestSetAsync response."""
         error_parts = []
-        error_list = result.get("b:ErrorMessageList", {})
-        if isinstance(error_list, dict):
-            track_ids = error_list.get("b:XmlParamsResponseTrackId", {})
-            if isinstance(track_ids, dict):
-                track_ids = [track_ids]
-            if isinstance(track_ids, list):
-                for track in track_ids:
-                    msg = track.get("b:processedMessage", "")
-                    fname = track.get("b:xmlFileName", "")
-                    if msg:
-                        error_parts.append(f"{fname}: {msg}" if fname else msg)
-        elif isinstance(error_list, str) and error_list:
-            error_parts.append(error_list)
+        for track in result.findall(".//{*}XmlParamsResponseTrackId"):
+            msg = track.findtext(".//{*}processedMessage") or ""
+            fname = track.findtext(".//{*}xmlFileName") or ""
+            if msg:
+                error_parts.append(f"{fname}: {msg}" if fname else msg)
+
+        if not error_parts:
+            error_list = result.find(".//{*}ErrorMessageList")
+            if error_list is not None and error_list.text and error_list.text.strip():
+                error_parts.append(error_list.text.strip())
 
         if not error_parts:
             # Fallback: dump the full result for debugging
             _logger.warning(
-                "SendTestSetAsync error with no parseable " "details: %s",
-                result,
+                "SendTestSetAsync error with no parseable details: %s",
+                etree.tostring(result, encoding="unicode"),
             )
             error_parts.append("Error sin detalles. Revise los logs del servidor.")
 
         return "<br/>".join(error_parts)
 
-    def _process_document_response(self, record, values, response_tag):
+    def _process_document_response(self, record, root, response_tag):
         """Process generic DIAN electronic document response."""
         try:
-            create_date = (
-                values.get("s:Envelope", {})
-                .get("s:Header", {})
-                .get("o:Security", {})
-                .get("u:Timestamp", {})
-                .get("u:Created", False)
-            )
-
+            create_date = root.findtext(".//{*}Created")
             if create_date:
                 create_date = datetime.fromisoformat(create_date).replace(tzinfo=None)
             else:
                 create_date = fields.Datetime.now()
 
-            envelope = values.get("s:Envelope", {})
-            body = envelope.get("s:Body", {})
+            body = root.find(".//{*}Body")
 
-            fault = body.get("s:Fault")
-            if fault:
-                reason = fault.get("s:Reason", {}).get("s:Text", {})
-                if isinstance(reason, dict):
-                    reason = reason.get("#text", "")
-                fault_code = (
-                    fault.get("s:Code", {}).get("s:Subcode", {}).get("s:Value", {})
-                )
-                if isinstance(fault_code, dict):
-                    fault_code = fault_code.get("#text", "")
+            fault = body.find(".//{*}Fault") if body is not None else None
+            if fault is not None:
+                reason = fault.findtext(".//{*}Reason/{*}Text") or ""
+                fault_code = fault.findtext(".//{*}Code/{*}Subcode/{*}Value") or ""
                 error_msg = f"{fault_code}: {reason}" if fault_code else str(reason)
                 _logger.error(
                     "DIAN SOAP Fault for %s: %s",
@@ -972,13 +933,28 @@ class L10nCoDianSelfService(models.AbstractModel):
                 record.write({"l10n_co_dian_status": "error"})
                 return {"create_date": create_date}
 
-            response = body.get(response_tag, {})
-            result = response.get(f"{response_tag}Result") or response.get(
-                response_tag.replace("Response", "Result"), {}
-            )
+            response = body.find(".//{*}%s" % response_tag) if body is not None else None
+            result = None
+            if response is not None:
+                result = response.find("{*}%sResult" % response_tag)
+                if result is None:
+                    result = response.find(
+                        "{*}%s" % response_tag.replace("Response", "Result")
+                    )
+
+            if result is None:
+                record.write({"l10n_co_dian_status": "error"})
+                record.message_post(
+                    body=Markup(
+                        f"""<p class='text-danger'>[ERROR] EDI - DIAN
+                        <br/>Respuesta no válida de la DIAN para
+                        {response_tag}.</p>"""
+                    ),
+                )
+                return {"create_date": create_date}
 
             if response_tag == "SendTestSetAsyncResponse":
-                zip_key = result.get("b:ZipKey")
+                zip_key = result.findtext(".//{*}ZipKey")
                 if zip_key:
                     record.message_post(
                         body=Markup(
@@ -1008,16 +984,16 @@ class L10nCoDianSelfService(models.AbstractModel):
                 return {"create_date": create_date}
 
             if response_tag == "GetStatusZipResponse":
-                dian_response = result.get("b:DianResponse")
-                if dian_response:
+                dian_response = result.find(".//{*}DianResponse")
+                if dian_response is not None:
                     result = dian_response
 
-            status_code = result.get("b:StatusCode")
-            status_description = result.get("b:StatusDescription", "")
-            status_message = result.get("b:StatusMessage", "")
-            xml_document_key = result.get("b:XmlDocumentKey", "")
+            status_code = result.findtext(".//{*}StatusCode")
+            status_description = result.findtext(".//{*}StatusDescription") or ""
+            status_message = result.findtext(".//{*}StatusMessage") or ""
+            xml_document_key = result.findtext(".//{*}XmlDocumentKey") or ""
 
-            xml_base64_bytes = result.get("b:XmlBase64Bytes", "")
+            xml_base64_bytes = result.findtext(".//{*}XmlBase64Bytes") or ""
 
             if status_code == "00":
                 record.write(
@@ -1053,17 +1029,10 @@ class L10nCoDianSelfService(models.AbstractModel):
             else:
                 record.write({"l10n_co_dian_status": "error"})
                 _logger.warning(
-                    "DIAN unexpected StatusCode=%s for %s. "
-                    "response_tag=%s, body_keys=%s, response_keys=%s, "
-                    "result_keys=%s",
+                    "DIAN unexpected StatusCode=%s for %s. response_tag=%s",
                     status_code,
                     record.name,
                     response_tag,
-                    list(body.keys()) if isinstance(body, dict) else type(body),
-                    list(response.keys())
-                    if isinstance(response, dict)
-                    else type(response),
-                    list(result.keys()) if isinstance(result, dict) else type(result),
                 )
                 record.message_post(
                     body=Markup(

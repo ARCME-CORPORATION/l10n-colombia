@@ -12,7 +12,7 @@ Módulos nativos de Odoo:
 - `certificate` — Certificados digitales
 - `l10n_co_electronic_invoice` — Datos maestros colombianos
 
-Python: `xmlsig`, `lxml`, `cryptography`, `xmltodict`, `requests`, `qrcode`.
+Python: `lxml`, `cryptography`, `requests`, `qrcode`.
 
 ## Documentación
 
