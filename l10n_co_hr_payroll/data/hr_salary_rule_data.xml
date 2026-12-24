@@ -72,11 +72,10 @@
         <field name="condition_select">none</field>
         <field name="amount_select">code</field>
         <field name="amount_python_compute">
-# result = contract.wage
-result = contract.wage
+result = contract.wage * payslip.l10n_co_period_days / 30.0
         </field>
         <field name="note">Salario mensual pactado en el contrato (2026: SMMLV
-1.750.905 COP). Se liquida completo para periodos completos.</field>
+1.750.905 COP). Se liquida en proporción a los días del recibo (mes de 30 días).</field>
     </record>
 
     <record id="salary_rule_extras" model="hr.salary.rule">
@@ -160,7 +159,10 @@ result = (
         </field>
         <field name="amount_select">code</field>
         <field name="amount_python_compute">
-result = contract.company_id.l10n_co_transport_assistance
+result = (
+    contract.company_id.l10n_co_transport_assistance
+    * payslip.l10n_co_period_days / 30.0
+)
         </field>
         <field name="note">Auxilio de transporte: se reconoce si el trabajador
 devenga hasta 2 SMMLV. No constituye salario, no hace parte del IBC, pero sí

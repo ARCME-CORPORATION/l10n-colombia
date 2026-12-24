@@ -7,6 +7,9 @@ from odoo import api, fields, models
 class HrContract(models.Model):
     _inherit = "hr.contract"
 
+    schedule_pay = fields.Selection(
+        default=lambda self: self.env.company.l10n_co_schedule_pay or "monthly"
+    )
     l10n_co_auxiliary_transport = fields.Boolean(
         string="Derecho a auxilio de transporte",
         default=True,

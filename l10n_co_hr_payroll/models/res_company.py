@@ -65,6 +65,12 @@ class ResCompany(models.Model):
         },
     }
 
+    l10n_co_schedule_pay = fields.Selection(
+        [("monthly", "Mensual"), ("semi-monthly", "Quincenal")],
+        string="Periodicidad de nómina",
+        default="monthly",
+        help="Periodicidad de los contratos nuevos. Cada contrato puede cambiarla.",
+    )
     l10n_co_minimum_wage = fields.Monetary(
         string="Salario Mínimo Legal Mensual Vigente (SMMLV)",
         currency_field="currency_id",

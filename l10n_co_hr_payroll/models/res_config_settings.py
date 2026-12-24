@@ -87,3 +87,7 @@ class ResConfigSettings(models.TransientModel):
         related="company_id.l10n_co_provision_vacaciones_percentage",
         readonly=False,
     )
+
+    l10n_co_schedule_pay = fields.Selection(
+        related="company_id.l10n_co_schedule_pay", readonly=False
+    )

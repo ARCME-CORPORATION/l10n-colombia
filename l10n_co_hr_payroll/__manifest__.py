@@ -9,14 +9,13 @@
     "website": "https://github.com/OCA/l10n-colombia",
     "license": "AGPL-3",
     "category": "Human Resources/Payroll",
-    "version": "18.0.1.0.0",
+    "version": "18.0.1.1.0",
     "depends": [
         "payroll_account",
         "payroll",
         "hr_contract",
         "hr",
         "mail",
-        "connector_facturapi_ne",
     ],
     "data": [
         "data/hr_salary_rule_data.xml",

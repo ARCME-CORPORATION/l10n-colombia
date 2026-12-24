@@ -16,6 +16,13 @@
                     groups="payroll.group_payroll_manager"
                 >
                     <setting
+                        string="Periodicidad de nómina"
+                        id="l10n_co_schedule_pay_setting"
+                        help="Valor por defecto de los contratos nuevos. La nómina electrónica siempre se reporta una vez al mes."
+                    >
+                        <field name="l10n_co_schedule_pay" />
+                    </setting>
+                    <setting
                         string="Salario Mínimo Legal Mensual Vigente (SMMLV)"
                         id="l10n_co_minimum_wage_setting"
                         help="SMMLV vigente (2026: 1.750.905 COP). Se usa para el límite del auxilio de transporte (2 SMMLV)."
