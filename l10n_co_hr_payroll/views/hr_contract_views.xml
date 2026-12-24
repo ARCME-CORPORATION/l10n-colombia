@@ -14,6 +14,16 @@
                 <field name="l10n_co_arl_risk_class" />
                 <field name="l10n_co_arl_rate" />
             </xpath>
+            <xpath expr="//group[@name='salary']" position="after">
+                <group string="Nómina Electrónica DIAN" name="l10n_co_dian_ne">
+                    <field name="l10n_co_worker_type" />
+                    <field name="l10n_co_worker_subtype" />
+                    <field name="l10n_co_contract_type" />
+                    <field name="l10n_co_high_risk_pension" />
+                    <field name="l10n_co_integral_salary" />
+                    <field name="l10n_co_payment_method" />
+                </group>
+            </xpath>
         </field>
     </record>
 </odoo>

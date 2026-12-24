@@ -52,6 +52,13 @@ class HrPayslip(models.Model):
         "más aportes a la seguridad social, parafiscales y provisiones de "
         "prestaciones sociales.",
     )
+    l10n_co_worked_days = fields.Integer(
+        string="Días trabajados DIAN",
+        default=0,
+        help="Si es mayor que 0, sobreescribe los días trabajados reportados "
+        "en Basico/@DiasTrabajados de Nómina Electrónica. En 0 se calcula en "
+        "base comercial de 30 días.",
+    )
 
     def _l10n_co_category_total(self, codes):
         self.ensure_one()

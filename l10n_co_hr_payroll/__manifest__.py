@@ -25,6 +25,7 @@
         "views/hr_employee_views.xml",
         "views/hr_contract_views.xml",
         "views/hr_payslip_views.xml",
+        "views/res_partner_bank_views.xml",
         "report/report.xml",
     ],
     "external_dependencies": {

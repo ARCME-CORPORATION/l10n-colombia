@@ -19,6 +19,7 @@
                     <group>
                         <field name="l10n_co_neto" />
                         <field name="l10n_co_employer_cost" />
+                        <field name="l10n_co_worked_days" />
                     </group>
                 </group>
             </xpath>
