@@ -9,20 +9,22 @@
         <field name="model">hr.payslip</field>
         <field name="inherit_id" ref="payroll.hr_payslip_view_form" />
         <field name="arch" type="xml">
-            <xpath expr="//group[@name='top']" position="after">
-                <group string="Nómina Colombia" name="l10n_co_payroll">
-                    <group>
-                        <field name="l10n_co_ibc" />
-                        <field name="l10n_co_total_devengado" />
-                        <field name="l10n_co_total_deducciones" />
+            <xpath expr="//notebook" position="inside">
+                <page string="DIAN" name="l10n_co_dian">
+                    <group string="Nómina Colombia" name="l10n_co_payroll">
+                        <group>
+                            <field name="l10n_co_ibc" />
+                            <field name="l10n_co_total_devengado" />
+                            <field name="l10n_co_total_deducciones" />
+                        </group>
+                        <group>
+                            <field name="l10n_co_neto" />
+                            <field name="l10n_co_employer_cost" />
+                            <field name="l10n_co_period_days" />
+                            <field name="l10n_co_worked_days" />
+                        </group>
                     </group>
-                    <group>
-                        <field name="l10n_co_neto" />
-                        <field name="l10n_co_employer_cost" />
-                        <field name="l10n_co_period_days" />
-                        <field name="l10n_co_worked_days" />
-                    </group>
-                </group>
+                </page>
             </xpath>
         </field>
     </record>
