@@ -21,6 +21,8 @@ class HrPayslip(models.Model):
     L10N_CO_CATEGORY_PARAFISCAL = ("PARAFISCAL",)
     L10N_CO_CATEGORY_PROVISION = ("PROVISION",)
 
+    # A duplicated payslip is a new one: it was never refunded.
+    refunded_id = fields.Many2one(copy=False)
     currency_id = fields.Many2one(
         "res.currency",
         related="company_id.currency_id",
