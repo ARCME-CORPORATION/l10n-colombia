@@ -9,30 +9,17 @@ from odoo import api, fields, models
 def compute_verification_digit(base_nit):
     """Compute the Colombian NIT verification digit.
 
-    Algorithm defined in Orden Administrativa 4 of 1989 by DIAN.
-    Multipliers are applied from left to right, then the sum is taken
-    modulo 11. If the remainder is 0 or 1, that is the digit; otherwise
-    the digit is 11 minus the remainder.
+    Algorithm defined in Orden Administrativa 4 of 1989 by DIAN. Weights are
+    applied from right to left, then the sum is taken modulo 11. If the
+    remainder is 0 or 1, that is the digit; otherwise the digit is 11 minus the
+    remainder. Returns False when there are no digits or more than the weight
+    table covers.
     """
     digits = [int(c) for c in str(base_nit) if c.isdigit()]
-    if not digits:
+    weights = (3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71)
+    if not digits or len(digits) > len(weights):
         return False
-    multipliers = [41, 37, 29, 23, 19, 17, 13, 7, 3]
-    if len(digits) == len(multipliers):
-        mult = multipliers
-    elif len(digits) < len(multipliers):
-        mult = multipliers[len(multipliers) - len(digits) :]
-    else:
-        base = list(reversed(multipliers))
-        mult = []
-        for i in range(len(digits)):
-            idx = len(digits) - 1 - i
-            if idx < len(base):
-                mult.append(base[idx])
-            else:
-                mult.append(base[-1] + (idx - len(base) + 1) * 6)
-        mult.reverse()
-    total = sum(d * m for d, m in zip(digits, mult, strict=False))
+    total = sum(d * w for d, w in zip(reversed(digits), weights, strict=False))
     remainder = total % 11
     if remainder <= 1:
         return remainder

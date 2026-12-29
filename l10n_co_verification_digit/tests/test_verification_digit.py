@@ -26,6 +26,22 @@ class TestVerificationDigit(TransactionCase):
         result = compute_verification_digit("123456")
         self.assertIn(result, range(10))
 
+    def test_compute_verification_digit_long_numbers(self):
+        """9, 10, 11 and 15 digits, the ones that need the weight 43."""
+        cases = {
+            "900123456": 8,
+            "1020304050": 8,
+            "1085251611": 7,
+            "10203040506": 1,
+            "102030405060708": 1,
+        }
+        for number, digit in cases.items():
+            with self.subTest(number=number):
+                self.assertEqual(compute_verification_digit(number), digit)
+
+    def test_compute_verification_digit_too_long(self):
+        self.assertFalse(compute_verification_digit("1" * 16))
+
     def test_partner_computes_dv(self):
         """Test that the partner computes the verification digit."""
         country_co = self.env.ref("base.co")
